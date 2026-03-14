@@ -112,9 +112,6 @@ class ExternalEntry:
 @click.option("--validate", help="Validate the status of found urls", is_flag=True)
 @click.option("-l", "--local", help="Local file or directory, scan local file/directory recursively ",
               type=click.Path(exists=True, file_okay=True, dir_okay=True, path_type=pathlib.Path))
-@click.option("--report", help="Enable report generation", is_flag=True)
-@click.option("--report-formats", help="Report formats (comma-separated), e.g. html,json,markdown", type=click.STRING, default="html")
-@click.option("--report-dir", help="Report output directory", type=click.Path(exists=False, file_okay=False, dir_okay=True, path_type=pathlib.Path), default="./reports")
 def main(**options):
     """Main commands"""
     start(options)
@@ -143,10 +140,6 @@ def start(options: dict):
     for key, value in options.items():
         if value is not None:
             options_dict[key] = value
-    
-    # 处理报告格式参数
-    if 'report_formats' in options_dict:
-        options_dict['report_formats'] = [fmt.strip() for fmt in options_dict['report_formats'].split(',')]
     # settings.update(options_dict)
     try:
         global facade_settings, facade_obj

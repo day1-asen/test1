@@ -344,8 +344,6 @@ class CrawlerFacade:
         return crawler
 
 
-
-
 class FileScannerFacade:
     """Facade for local file scanner"""
 

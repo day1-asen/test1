@@ -208,16 +208,11 @@ class Formatter:
             return "No secrets found.\n"
         for url, secrets in url_secrets.items():
             if secrets is not None and len(list(secrets)) > 0:
-                secrets_list = []
-                for secret in secrets:
-                    secret_info = f"{str(secret.type)}: {str(secret.data)}"
-                    if hasattr(secret, 'risk') and secret.risk:
-                        risk_level = secret.risk.get('risk_level', 'Unknown')
-                        risk_score = secret.risk.get('risk_score', 0)
-                        secret_info += f" [风险等级: {risk_level}, 风险分数: {risk_score:.2f}]"
-                    secrets_list.append(secret_info)
-                secrets_str = "\n".join(secrets_list)
-                url_secrets_str += f"\n{len(secrets_list)} Secrets found in {url.url} [{self.format_colorful_status(str(url.response_status))}]:\n{secrets_str}\n"
+                secret_set = {
+                    f"{str(secret.type)}: {str(secret.data)}" for secret in secrets
+                }
+                secrets_str = "\n".join(secret_set)
+                url_secrets_str += f"\n{len(secret_set)} Secrets found in {url.url} [{self.format_colorful_status(str(url.response_status))}]:\n{secrets_str}\n"
         return url_secrets_str
 
     def output_local_scan_secrets(self, path_secrets: typing.Dict[pathlib.Path, typing.Iterable[Secret]]) -> str:

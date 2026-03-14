@@ -28,7 +28,6 @@ from leaklens.api_discovery import APIEndpointDiscovery
 from leaklens.auth_detector import AuthDetector
 from leaklens.idor_detector import IDORDetector
 from leaklens.jwt_detector import JWTAuthBypassDetector
-from leaklens.risk_assessor import RiskAssessor
 from aiocache.serializers import PickleSerializer
 
 from .config import settings
@@ -135,7 +134,6 @@ class Crawler:
         self.auth_detector = AuthDetector()
         self.idor_detector = IDORDetector()
         self.jwt_detector = JWTAuthBypassDetector()
-        self.risk_assessor = RiskAssessor()
         self._event_loop = asyncio.new_event_loop()
         # self.client: aiohttp.ClientSession = aiohttp.ClientSession(
         #     loop=self._event_loop
@@ -225,35 +223,6 @@ class Crawler:
                 logger.info(f"Starting JWT detection with {len(self.api_endpoints)} API endpoints")
                 await self.detect_jwt_bypass()
                 logger.info(f"JWT detection completed: {len(self.jwt_results)} vulnerabilities found")
-            
-            # 对发现的敏感信息进行风险评估
-            logger.info("Starting risk assessment for discovered secrets")
-            for url_node, secrets in self.url_secrets.items():
-                if secrets:
-                    # 为每个secret添加风险评估
-                    for secret in secrets:
-                        # 构建上下文信息
-                        context = {
-                            "url": url_node.url,
-                            "page_type": "public" if "index" in url_node.url.lower() or "home" in url_node.url.lower() else "private",
-                            "requires_auth": False,  # 简化处理，实际应该根据鉴权检测结果
-                            "environment": "production",  # 简化处理，实际应该根据配置
-                            "page_content": ""  # 简化处理，实际应该提取页面内容
-                        }
-                        
-                        # 构建发现对象
-                        finding = {
-                            "type": secret.type,
-                            "data": secret.data,
-                            "context": context
-                        }
-                        
-                        # 评估风险
-                        risk_result = self.risk_assessor.assess_risk(finding)
-                        # 将风险评估结果添加到secret对象中
-                        secret.risk = risk_result
-            
-            logger.info("Risk assessment completed")
         except asyncio.CancelledError:
             # raise CrawlerException(f"Crawler cancelled.")
             pass
@@ -318,7 +287,7 @@ class Crawler:
         if self.is_evade(url_node):
             logger.debug(f"Evading {url_node}")
             return
-        logger.info(f"Processing {url_node.url}")
+        logger.debug(f"Processing {url_node.url}")
         self.total_page += 1
         response = await self.fetch(url_node.url)
         if response is not None:  # and response.status == 200
@@ -329,14 +298,14 @@ class Crawler:
             except Exception:
                 pass
             url_node.content_type = response.headers.get('content-type')
-            try:
-                response_text: str = await response.text(
-                    encoding="utf8", errors="ignore"
-                )
-                logger.info(f"Successfully read response from {url_node.url}, length: {len(response_text)}")
-            except TimeoutError:
-                logger.error(f"Timeout while reading response from {url_node.url}")
-                return
+            response_text: str = response.text
+            # try:
+            #     response_text: str = await response.text(
+            #         encoding="utf8", errors="ignore"
+            #     )
+            # except TimeoutError:
+            #     logger.error(f"Timeout while reading response from {url_node.url}")
+            #     return
             # call handler and urlparser
             # extract secrets TODO: nonblocking extract
             await self.extract_secrets(url_node, response_text)
@@ -346,23 +315,18 @@ class Crawler:
             await self.extract_links_and_extend(url_node, response, response_text)
         else:
             # no extend on this branch
-            logger.error(f"No response from {url_node.url}")
+            logger.debug(f"No extend on {url_node.url}")
             return
-        logger.info(f"Finished processing {url_node.url}")
+        logger.debug(f"Finished processing {url_node.url}")
 
     async def extract_secrets(self, url_node: URLNode, response_text: str):
         """Extract secrets from response and store them in self.url_secrets"""
-        logger.info(f"Extracting secrets from {url_node.url}")
+        logger.debug(f"Extracting secret from {url_node.url}")
 
         secrets = self.handler.handle(response_text)
         if secrets is not None:
-            secret_list = list(secrets)
-            logger.info(f"Found {len(secret_list)} secrets in {url_node.url}")
-            for secret in secret_list:
-                logger.info(f"Secret found: {secret.type} - {secret.data}")
             self.url_secrets[url_node] = set(secrets)
-        else:
-            logger.info(f"No secrets found in {url_node.url}")
+        logger.debug(f"Extract secret of number {len(list(secrets))} from {url_node}")
 
     async def extract_api_endpoints(self, url_node: URLNode, response_text: str):
         """Extract API endpoints from response and store them in self.api_endpoints"""

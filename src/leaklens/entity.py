@@ -1,7 +1,6 @@
 """Entity classes and factory methods."""
 
 import typing
-from typing import Dict
 from dataclasses import dataclass, field
 from urllib.parse import ParseResult, urlparse
 
@@ -35,7 +34,7 @@ class URLNode:
             )
 
 
-@dataclass(unsafe_hash=True, eq=True)
+@dataclass(eq=True, frozen=True)
 class Secret:
     """Describes a unit of secret data
     Hashable.
@@ -43,7 +42,6 @@ class Secret:
 
     type: str = field(compare=True, hash=True)
     data: typing.Any = field(compare=True, hash=True)
-    risk: typing.Optional[Dict] = field(default=None, compare=False, hash=False)
 
 
 def create_url(url_str: str, depth: int = -1, parent: URLNode = None) -> URLNode:

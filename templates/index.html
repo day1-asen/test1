@@ -127,9 +127,7 @@
                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all">
                 </div>
                 
-
-                
-                <button type="submit" id="scanButton" class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg transition-all flex items-center justify-center mt-4">
+                <button type="submit" id="scanButton" class="w-full bg-primary hover:bg-primary/90 text-white font-medium py-2 px-4 rounded-lg transition-all flex items-center justify-center">
                     <i class="fa fa-play mr-2"></i>开始扫描
                 </button>
             </form>
@@ -137,22 +135,9 @@
 
         <!-- 加载状态 -->
         <div id="loading" class="max-w-3xl mx-auto bg-white rounded-xl shadow-lg p-6 mb-8 hidden">
-            <div class="flex flex-col items-center">
-                <div class="flex items-center mb-4">
-                    <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-                    <div class="ml-4 text-gray-700">正在扫描，请稍候...</div>
-                </div>
-                
-                <!-- 进度条 -->
-                <div class="w-full bg-gray-200 rounded-full h-4 mb-4">
-                    <div id="progressBar" class="bg-primary h-4 rounded-full" style="width: 0%"></div>
-                </div>
-                <div id="progressText" class="text-sm text-gray-600 mb-4">0%</div>
-                
-                <!-- 终止按钮 -->
-                <button id="stopScanButton" class="bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-lg transition-all">
-                    <i class="fa fa-stop mr-2"></i>终止扫描
-                </button>
+            <div class="flex items-center justify-center">
+                <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+                <div class="ml-4 text-gray-700">正在扫描，请稍候...</div>
             </div>
         </div>
 
@@ -200,12 +185,11 @@
                             <i class="fa fa-exchange mr-1"></i>IDOR检测
                         </button>
                     </li>
-                    <li class="mr-2" role="presentation">
+                    <li role="presentation">
                         <button class="inline-block p-4 border-b-2 border-transparent hover:text-gray-600 hover:border-gray-300 rounded-t-lg" id="jwt-tab" data-tab="jwt" type="button" role="tab" aria-controls="jwt" aria-selected="false">
                             <i class="fa fa-shield mr-1"></i>JWT检测
                         </button>
                     </li>
-
                 </ul>
             </div>
             
@@ -266,13 +250,6 @@
                         <ul id="jwtContent" class="space-y-4"></ul>
                     </div>
                 </div>
-                
-                <!-- 报告内容 -->
-                <div class="tab-pane hidden" id="report">
-                    <div class="bg-gray-50 p-4 rounded-lg overflow-auto max-h-96">
-                        <div id="reportContent"></div>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
@@ -287,11 +264,6 @@
                 authTokenContainer.classList.add('hidden');
             }
         });
-        
-
-        
-        let currentScanId = null;
-        let progressInterval = null;
         
         // 表单提交处理
         document.getElementById('scanForm').addEventListener('submit', async function(e) {
@@ -333,132 +305,18 @@
                     return;
                 }
                 
-                // 保存当前扫描ID
-                currentScanId = result.result_id;
+                // 获取扫描结果
+                const resultResponse = await fetch(`/api/result/${result.result_id}`);
+                const scanResult = await resultResponse.json();
                 
-                // 开始获取进度
-                startProgressUpdates(currentScanId);
-                
-                // 轮询获取扫描结果
-                let resultPollInterval;
-                const checkResult = async () => {
-                    try {
-                        console.log('开始获取结果，扫描ID:', currentScanId);
-                        const resultResponse = await fetch(`/api/result/${currentScanId}`);
-                        console.log('获取结果响应状态:', resultResponse.status);
-                        const scanResult = await resultResponse.json();
-                        console.log('获取结果响应数据:', scanResult);
-                        
-                        if (scanResult.error) {
-                            // 如果是扫描被终止的错误，显示提示并停止轮询
-                            if (scanResult.error === 'Scan stopped by user') {
-                                console.log('扫描已终止');
-                                alert('扫描已终止');
-                                stopProgressUpdates();
-                                clearInterval(resultPollInterval);
-                                document.getElementById('loading').classList.add('hidden');
-                                document.getElementById('results').classList.remove('hidden');
-                                return;
-                            }
-                            // 其他错误（如Result not found）继续轮询
-                            console.log('获取结果失败，继续轮询:', scanResult.error);
-                            return;
-                        }
-                        
-                        // 停止进度更新
-                        stopProgressUpdates();
-                        clearInterval(resultPollInterval);
-                        
-                        // 显示结果
-                        console.log('获取结果成功，显示结果');
-                        displayResults(scanResult);
-                        
-                        // 隐藏加载状态，显示结果
-                        document.getElementById('loading').classList.add('hidden');
-                        document.getElementById('results').classList.remove('hidden');
-                    } catch (error) {
-                        // 继续轮询
-                        console.error('获取结果出错，继续轮询:', error);
-                    }
-                };
-                
-                // 开始轮询
-                resultPollInterval = setInterval(checkResult, 1000);
+                // 显示结果
+                displayResults(scanResult);
             } catch (error) {
                 alert('请求失败: ' + error.message);
-                stopProgressUpdates();
+            } finally {
                 // 隐藏加载状态
                 document.getElementById('loading').classList.add('hidden');
                 document.getElementById('results').classList.remove('hidden');
-            }
-        });
-        
-        // 开始进度更新
-        function startProgressUpdates(scanId) {
-            console.log('开始获取进度，扫描ID:', scanId);
-            // 每500毫秒获取一次进度
-            progressInterval = setInterval(async function() {
-                try {
-                    console.log('发送进度请求:', `/api/progress/${scanId}`);
-                    const response = await fetch(`/api/progress/${scanId}`);
-                    console.log('进度响应状态:', response.status);
-                    const progress = await response.json();
-                    console.log('进度响应数据:', progress);
-                    
-                    if (progress.progress !== undefined) {
-                        const percentage = Math.min(progress.progress, 100);
-                        console.log('更新进度:', percentage);
-                        document.getElementById('progressBar').style.width = `${percentage}%`;
-                        document.getElementById('progressText').textContent = `${percentage}%`;
-                    }
-                    
-                    // 检查扫描是否被终止
-                    if (progress.stopped) {
-                        console.log('扫描已终止，停止进度更新');
-                        stopProgressUpdates();
-                    }
-                } catch (error) {
-                    console.error('获取进度失败:', error);
-                }
-            }, 500);
-        }
-        
-        // 停止进度更新
-        function stopProgressUpdates() {
-            if (progressInterval) {
-                clearInterval(progressInterval);
-                progressInterval = null;
-            }
-        }
-        
-        // 终止扫描按钮事件处理
-        document.getElementById('stopScanButton').addEventListener('click', async function() {
-            if (currentScanId) {
-                try {
-                    const response = await fetch(`/api/stop/${currentScanId}`, {
-                        method: 'POST'
-                    });
-                    const result = await response.json();
-                    
-                    if (result.success) {
-                        // 显示提示信息
-                        alert('扫描已终止');
-                        
-                        // 停止进度更新
-                        stopProgressUpdates();
-                        
-                        // 等待一段时间，让后端有时间处理停止请求
-                        await new Promise(resolve => setTimeout(resolve, 500));
-                        
-                        // 隐藏加载状态，显示结果
-                        document.getElementById('loading').classList.add('hidden');
-                        document.getElementById('results').classList.remove('hidden');
-                    } else {
-                        alert('终止扫描失败: ' + result.error);
-                    }
-                } catch (error) {
-                    alert('请求失败: ' + error.message);
-                }
             }
         });
         
@@ -491,11 +349,7 @@
                 li.className = 'p-3 border border-red-200 bg-red-50 rounded-lg';
                 let secretsHtml = `<div class="font-medium text-red-600 mb-2">${url}</div>`;
                 secrets.forEach(secret => {
-                    secretsHtml += `<div class="text-sm mb-1"><span class="font-medium">${secret.type}:</span> ${secret.data}`;
-                    if (secret.risk) {
-                        secretsHtml += ` <span class="text-yellow-600">[风险等级: ${secret.risk.risk_level}, 风险分数: ${(secret.risk.risk_score * 100).toFixed(2)}%]</span>`;
-                    }
-                    secretsHtml += `</div>`;
+                    secretsHtml += `<div class="text-sm mb-1"><span class="font-medium">${secret.type}:</span> ${secret.value}</div>`;
                 });
                 li.innerHTML = secretsHtml;
                 secretsContent.appendChild(li);
@@ -632,28 +486,6 @@
                 jwtContent.innerHTML = '<div class="text-gray-500">未检测到JWT漏洞</div>';
             } else {
                 jwtContent.innerHTML = '<div class="text-gray-500">未进行JWT鉴权绕过检测</div>';
-            }
-            
-            // 显示报告信息
-            const reportContent = document.getElementById('reportContent');
-            reportContent.innerHTML = '';
-            if (result.report && result.report.length > 0) {
-                let reportHtml = '<div class="space-y-4">';
-                result.report.forEach(report => {
-                    reportHtml += `
-                        <div class="p-3 border border-green-200 bg-green-50 rounded-lg">
-                            <div class="font-medium text-green-600 mb-2">${report.format.toUpperCase()} 报告</div>
-                            <div class="text-sm mb-1"><span class="font-medium">路径:</span> ${report.path}</div>
-                            <div class="text-sm"><span class="font-medium">生成时间:</span> ${report.timestamp}</div>
-                        </div>
-                    `;
-                });
-                reportHtml += '</div>';
-                reportContent.innerHTML = reportHtml;
-            } else if (result.report !== undefined) {
-                reportContent.innerHTML = '<div class="text-gray-500">报告生成失败或未启用报告生成</div>';
-            } else {
-                reportContent.innerHTML = '<div class="text-gray-500">未进行报告生成</div>';
             }
         }
         
